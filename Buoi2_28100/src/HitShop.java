@@ -1,6 +1,9 @@
 import model.Product;
+import model.Book;
+import model.Cake;
 import model.Customer;
 import model.CartItem;
+
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Scanner;
@@ -8,9 +11,7 @@ import java.util.Scanner;
 public class HitShop {
     private static final Customer currentCustomer = new Customer("C01", "Linh Nguyễn", "0900000001");
     private static final List<CartItem> cart = new ArrayList<>();
-
-    private static final Product p01 = new Product("P01", "Áo thun", 150000, 20);
-    private static final Product p02 = new Product("P02", "Bình nước", 50000, 10);
+    private static final List<Product> products = new ArrayList<>();
 
     static void printMenu() {
         System.out.println("\n=== HITSHOP MENU ===");
@@ -18,6 +19,7 @@ public class HitShop {
         System.out.println("2. Xóa mặt hàng");
         System.out.println("3. Xem giỏ hàng");
         System.out.println("4. Xem tổng tiền");
+        System.out.println("5. Kiểm tra sản phẩm có đắt không");
         System.out.println("0. Thoát");
         System.out.print("Chọn chức năng: ");
     }
@@ -37,6 +39,7 @@ public class HitShop {
                     case 2 -> readAndRemoveItem(sc);
                     case 3 -> printItems();
                     case 4 -> System.out.println("Tổng tiền: " + calculateTotal());
+                    case 5 -> checkExpensive(sc);
                     case 0 -> System.out.println("Kết thúc chương trình. Hẹn gặp lại!");
                     default -> System.out.println("Lựa chọn không hợp lệ.");
                 }
@@ -56,28 +59,46 @@ public class HitShop {
     }
 
     static void readAndAddItem(Scanner sc) {
-        System.out.println("Danh sách sản phẩm:");
-        System.out.println(p01.toString());
-        System.out.println(p02.toString());
+        System.out.println("=== Chọn loại sản phẩm ===");
+        System.out.println("1. Product - Sản phẩm thông thường");
+        System.out.println("2. Book - Sách");
+        System.out.println("3. Cake - Bánh");
+        System.out.print("Lựa chọn: ");
+        int type = sc.nextInt();
+        sc.nextLine();
 
-        System.out.print("Nhập mã sản phẩm (P01 hoặc P02): ");
-        String productId = sc.nextLine().trim();
+        System.out.print("Nhập mã sản phẩm: ");
+        String id = sc.nextLine().trim();
+        System.out.print("Nhập tên sản phẩm: ");
+        String name = sc.nextLine().trim();
+        System.out.print("Nhập giá: ");
+        double price = sc.nextDouble();
+        System.out.print("Nhập tồn kho: ");
+        int stock = sc.nextInt();
+        sc.nextLine();
 
         Product selectedProduct = null;
-        if (productId.equalsIgnoreCase("P01")) {
-            selectedProduct = p01;
-        } else if (productId.equalsIgnoreCase("P02")) {
-            selectedProduct = p02;
-        }
 
-        if (selectedProduct == null) {
-            System.out.println("Không tìm thấy sản phẩm.");
+        if (type == 1) {
+            selectedProduct = new Product(id, name, price, stock);
+        } else if (type == 2) {
+            System.out.print("Nhập tên tác giả: ");
+            String author = sc.nextLine().trim();
+            selectedProduct = new Book(id, name, price, stock, author);
+        } else if (type == 3) {
+            System.out.print("Nhập thương hiệu: ");
+            String brand = sc.nextLine().trim();
+            selectedProduct = new Cake(id, name, price, stock, brand);
+        } else {
+            System.out.println("Loại sản phẩm không hợp lệ.");
             return;
         }
 
+        products.add(selectedProduct);
+
         System.out.print("Nhập số lượng: ");
         int quantity = sc.nextInt();
-        sc.nextLine(); // clear buffer
+        sc.nextLine();
 
         if (quantity <= 0) {
             System.out.println("Số lượng phải lớn hơn 0.");
@@ -138,5 +159,27 @@ public class HitShop {
             total += item.getTotal();
         }
         return total;
+    }
+
+    static void checkExpensive(Scanner sc) {
+        System.out.print("Nhập ID sản phẩm: ");
+        String id = sc.nextLine().trim();
+        boolean found = false;
+
+        for (Product p : products) {
+            if (p.getId().equals(id)) {
+                found = true;
+                if (p.isExpensive()) {
+                    System.out.println("Đắt");
+                } else {
+                    System.out.println("Không đắt");
+                }
+                break;
+            }
+        }
+
+        if (!found) {
+            System.out.println("Không tìm thấy sản phẩm");
+        }
     }
 }
