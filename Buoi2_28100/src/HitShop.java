@@ -1,25 +1,29 @@
-import model.Product;
-import model.Book;
-import model.Cake;
-import model.Customer;
-import model.CartItem;
-
+import model.*;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.util.List;
-import java.util.ArrayList;
 import java.util.Scanner;
 
 public class HitShop {
-    private static final Customer currentCustomer = new Customer("C01", "Linh Nguyễn", "0900000001");
-    private static final List<CartItem> cart = new ArrayList<>();
-    private static final List<Product> products = new ArrayList<>();
+    private static final ProductService productService = new ProductServiceImpl();
+    private static final OrderService orderService = new OrderServiceImpl();
+    private static final Path ORDER_FILE = Path.of("orders.txt");
 
     static void printMenu() {
         System.out.println("\n=== HITSHOP MENU ===");
-        System.out.println("1. Thêm mặt hàng");
-        System.out.println("2. Xóa mặt hàng");
-        System.out.println("3. Xem giỏ hàng");
-        System.out.println("4. Xem tổng tiền");
+        System.out.println("1. Thêm đơn hàng");
+        System.out.println("2. Xem danh sách đơn hàng");
+        System.out.println("3. Sửa đơn hàng");
+        System.out.println("4. Xóa đơn hàng");
         System.out.println("5. Kiểm tra sản phẩm có đắt không");
+        System.out.println("6. Thanh toán đơn hàng");
+        System.out.println("7. Lưu danh sách đơn hàng ra file");
+        System.out.println("8. Đọc danh sách đơn hàng từ file");
         System.out.println("0. Thoát");
         System.out.print("Chọn chức năng: ");
     }
@@ -30,156 +34,199 @@ public class HitShop {
 
         do {
             printMenu();
-            if (sc.hasNextInt()) {
-                choice = sc.nextInt();
-                sc.nextLine();
+            try {
+                choice = Integer.parseInt(sc.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Lựa chọn phải là số nguyên.");
+                continue;
+            }
 
-                switch (choice) {
-                    case 1 -> readAndAddItem(sc);
-                    case 2 -> readAndRemoveItem(sc);
-                    case 3 -> printItems();
-                    case 4 -> System.out.println("Tổng tiền: " + calculateTotal());
-                    case 5 -> checkExpensive(sc);
-                    case 0 -> System.out.println("Kết thúc chương trình. Hẹn gặp lại!");
-                    default -> System.out.println("Lựa chọn không hợp lệ.");
-                }
-            } else {
-                System.out.println("Lựa chọn không hợp lệ.");
-                sc.nextLine();
+            switch (choice) {
+                case 1 -> addOrder(sc);
+                case 2 -> printOrders();
+                case 3 -> updateOrder(sc);
+                case 4 -> deleteOrder(sc);
+                case 5 -> checkExpensive(sc);
+                case 6 -> payOrder(sc);
+                case 7 -> saveOrdersToFile();
+                case 8 -> readOrdersFromFile();
+                case 0 -> System.out.println("Kết thúc chương trình.");
+                default -> System.out.println("Lựa chọn không hợp lệ.");
             }
         } while (choice != 0);
 
         sc.close();
     }
 
-    static void addItem(Product product, int quantity) {
-        CartItem newItem = new CartItem(product, quantity);
-        cart.add(newItem);
-        System.out.println("Đã thêm thành công.");
-    }
+    static void addOrder(Scanner sc) {
+        try {
+            System.out.print("Nhập mã đơn hàng: ");
+            String orderId = sc.nextLine().trim();
 
-    static void readAndAddItem(Scanner sc) {
-        System.out.println("=== Chọn loại sản phẩm ===");
-        System.out.println("1. Product - Sản phẩm thông thường");
-        System.out.println("2. Book - Sách");
-        System.out.println("3. Cake - Bánh");
-        System.out.print("Lựa chọn: ");
-        int type = sc.nextInt();
-        sc.nextLine();
+            System.out.print("Nhập mã khách hàng: ");
+            String customerId = sc.nextLine().trim();
+            System.out.print("Nhập tên khách hàng: ");
+            String customerName = sc.nextLine().trim();
+            System.out.print("Nhập SĐT khách hàng: ");
+            String phone = sc.nextLine().trim();
+            Customer customer = new Customer(customerId, customerName, phone);
 
-        System.out.print("Nhập mã sản phẩm: ");
-        String id = sc.nextLine().trim();
-        System.out.print("Nhập tên sản phẩm: ");
-        String name = sc.nextLine().trim();
-        System.out.print("Nhập giá: ");
-        double price = sc.nextDouble();
-        System.out.print("Nhập tồn kho: ");
-        int stock = sc.nextInt();
-        sc.nextLine();
+            System.out.println("=== Chọn loại sản phẩm ===");
+            System.out.println("1. GeneralProduct - Sản phẩm thông thường");
+            System.out.println("2. Book - Sách");
+            System.out.println("3. Cake - Bánh");
+            System.out.print("Lựa chọn: ");
+            int type = Integer.parseInt(sc.nextLine().trim());
 
-        Product selectedProduct = null;
+            System.out.print("Nhập mã sản phẩm: ");
+            String productId = sc.nextLine().trim();
+            System.out.print("Nhập tên sản phẩm: ");
+            String productName = sc.nextLine().trim();
+            System.out.print("Nhập giá: ");
+            double price = Double.parseDouble(sc.nextLine().trim());
+            System.out.print("Nhập tồn kho: ");
+            int stock = Integer.parseInt(sc.nextLine().trim());
 
-        if (type == 1) {
-            selectedProduct = new Product(id, name, price, stock);
-        } else if (type == 2) {
-            System.out.print("Nhập tên tác giả: ");
-            String author = sc.nextLine().trim();
-            selectedProduct = new Book(id, name, price, stock, author);
-        } else if (type == 3) {
-            System.out.print("Nhập thương hiệu: ");
-            String brand = sc.nextLine().trim();
-            selectedProduct = new Cake(id, name, price, stock, brand);
-        } else {
-            System.out.println("Loại sản phẩm không hợp lệ.");
-            return;
-        }
+            Product product;
+            if (type == 1) {
+                product = new GeneralProduct(productId, productName, price, stock);
+            } else if (type == 2) {
+                System.out.print("Nhập tên tác giả: ");
+                String author = sc.nextLine().trim();
+                product = new Book(productId, productName, price, stock, author);
+            } else if (type == 3) {
+                System.out.print("Nhập thương hiệu: ");
+                String brand = sc.nextLine().trim();
+                product = new Cake(productId, productName, price, stock, brand);
+            } else {
+                throw new IllegalArgumentException("Loại sản phẩm không hợp lệ.");
+            }
 
-        products.add(selectedProduct);
+            productService.addProduct(product);
 
-        System.out.print("Nhập số lượng: ");
-        int quantity = sc.nextInt();
-        sc.nextLine();
+            System.out.print("Nhập số lượng mua: ");
+            int quantity = Integer.parseInt(sc.nextLine().trim());
 
-        if (quantity <= 0) {
-            System.out.println("Số lượng phải lớn hơn 0.");
-            return;
-        }
-
-        addItem(selectedProduct, quantity);
-    }
-
-    static void removeItem(int index) {
-        if (index < 0 || index >= cart.size()) {
-            System.out.println("Không tìm thấy mặt hàng.");
-            return;
-        }
-        cart.remove(index);
-        System.out.println("Đã xóa mặt hàng.");
-    }
-
-    static void readAndRemoveItem(Scanner sc) {
-        if (cart.isEmpty()) {
-            System.out.println("Không tìm thấy mặt hàng.");
-            return;
-        }
-
-        System.out.println("--- DANH SÁCH GIỎ HÀNG ---");
-        for (int i = 0; i < cart.size(); i++) {
-            CartItem item = cart.get(i);
-            Product p = item.getProduct();
-            System.out.printf("%d. %s | %s | %.1f | SL: %d | Thành tiền: %.1f%n",
-                    i + 1, p.getId(), p.getName(), p.getPrice(), item.getQuantity(), item.getTotal());
-        }
-
-        System.out.print("Nhập số thứ tự mặt hàng cần xóa: ");
-        int number = sc.nextInt();
-        sc.nextLine();
-        removeItem(number - 1);
-    }
-
-    static void printItems() {
-        System.out.println("Khách hàng: " + currentCustomer.toString());
-
-        if (cart.isEmpty()) {
-            System.out.println("Giỏ hàng đang trống.");
-            return;
-        }
-
-        for (int i = 0; i < cart.size(); i++) {
-            CartItem item = cart.get(i);
-            Product p = item.getProduct();
-            System.out.printf("%d. %s | %s | %.1f | SL: %d | Thành tiền: %.1f%n",
-                    i + 1, p.getId(), p.getName(), p.getPrice(), item.getQuantity(), item.getTotal());
+            Order order = new Order(orderId, customer, product, quantity);
+            orderService.addOrder(order);
+            System.out.println("Thêm đơn hàng thành công.");
+        } catch (NumberFormatException e) {
+            System.out.println("Dữ liệu nhập vào phải là số hợp lệ.");
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
         }
     }
 
-    static double calculateTotal() {
-        double total = 0;
-        for (CartItem item : cart) {
-            total += item.getTotal();
+    static void printOrders() {
+        List<Order> orders = orderService.getAllOrders();
+        if (orders.isEmpty()) {
+            System.out.println("Danh sách đơn hàng đang trống.");
+            return;
         }
-        return total;
+        for (Order o : orders) {
+            System.out.println(o);
+        }
+    }
+
+    static void updateOrder(Scanner sc) {
+        try {
+            System.out.print("Nhập mã đơn hàng cần sửa: ");
+            String id = sc.nextLine().trim();
+            System.out.print("Nhập số lượng mới: ");
+            int newQuantity = Integer.parseInt(sc.nextLine().trim());
+            orderService.updateOrder(id, newQuantity);
+            System.out.println("Cập nhật đơn hàng thành công.");
+        } catch (NumberFormatException e) {
+            System.out.println("Số lượng phải là số nguyên.");
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    static void deleteOrder(Scanner sc) {
+        try {
+            System.out.print("Nhập mã đơn hàng cần xóa: ");
+            String id = sc.nextLine().trim();
+            orderService.deleteOrder(id);
+            System.out.println("Xóa đơn hàng thành công.");
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
+        }
     }
 
     static void checkExpensive(Scanner sc) {
-        System.out.print("Nhập ID sản phẩm: ");
-        String id = sc.nextLine().trim();
-        boolean found = false;
-
-        for (Product p : products) {
-            if (p.getId().equals(id)) {
-                found = true;
-                if (p.isExpensive()) {
-                    System.out.println("Đắt");
-                } else {
-                    System.out.println("Không đắt");
-                }
-                break;
+        try {
+            System.out.print("Nhập mã sản phẩm: ");
+            String id = sc.nextLine().trim();
+            Product p = productService.findById(id);
+            if (p.isExpensive()) {
+                System.out.println("Đắt");
+            } else {
+                System.out.println("Không đắt");
             }
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
         }
+    }
 
-        if (!found) {
-            System.out.println("Không tìm thấy sản phẩm");
+    static void payOrder(Scanner sc) {
+        try {
+            System.out.print("Nhập mã đơn hàng cần thanh toán: ");
+            String id = sc.nextLine().trim();
+            Order order = orderService.findById(id);
+
+            System.out.println("Chọn phương thức thanh toán:");
+            System.out.println("1. MoMo");
+            System.out.println("2. Ngân hàng");
+            System.out.print("Lựa chọn: ");
+            int method = Integer.parseInt(sc.nextLine().trim());
+
+            PaymentService paymentService;
+            if (method == 1) {
+                paymentService = new MoMoPaymentService();
+            } else if (method == 2) {
+                paymentService = new BankPaymentService();
+            } else {
+                throw new IllegalArgumentException("Phương thức thanh toán không hợp lệ.");
+            }
+
+            paymentService.pay(order.getTotal());
+        } catch (NumberFormatException e) {
+            System.out.println("Lựa chọn phải là số nguyên.");
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    static void saveOrdersToFile() {
+        List<Order> orders = orderService.getAllOrders();
+        try (BufferedWriter writer = Files.newBufferedWriter(ORDER_FILE, StandardCharsets.UTF_8)) {
+            for (Order o : orders) {
+                writer.write(o.getId() + "|" + o.getCustomer().getId() + "|"
+                        + o.getProduct().getId() + "|" + o.getQuantity());
+                writer.newLine();
+            }
+            System.out.println("Lưu danh sách đơn hàng thành công.");
+        } catch (IOException e) {
+            System.out.println("Không thể ghi file.");
+        }
+    }
+
+    static void readOrdersFromFile() {
+        try (BufferedReader reader = Files.newBufferedReader(ORDER_FILE, StandardCharsets.UTF_8)) {
+            String line;
+            boolean empty = true;
+            while ((line = reader.readLine()) != null) {
+                System.out.println(line);
+                empty = false;
+            }
+            if (empty) {
+                System.out.println("File orders.txt đang trống.");
+            }
+        } catch (NoSuchFileException e) {
+            System.out.println("Không tìm thấy file orders.txt.");
+        } catch (IOException e) {
+            System.out.println("Không thể đọc file.");
         }
     }
 }

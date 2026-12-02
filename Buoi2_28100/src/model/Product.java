@@ -1,6 +1,7 @@
 package model;
+import java.util.Objects;
 
-public class Product {
+public abstract class Product {
     private String id;
     private String name;
     private double price;
@@ -41,8 +42,19 @@ public class Product {
         this.stock = stock;
     }
 
-    public boolean isExpensive() {
-        return this.price > 10000;
+    public abstract boolean isExpensive();
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Product)) return false;
+        Product product = (Product) o;
+        return Objects.equals(id, product.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
     }
 
     @Override
